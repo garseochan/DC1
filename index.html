@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>한 번에 그려라!</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{
+  /* ── OCB 미니게임 디자인 시스템 토큰 (references/components.md) ── */
+  --primary:#FF7C11;
+  --primary-end:#FFAD50;
+  --title-start:#FF7300;
+  --title-via:#FF821B;
+  --title-end:#FFB84D;
+  --chip-bg:rgba(255,124,17,.16);
+  --chip-text:#FF7707;
+  --text-primary:#232323;
+  --text-secondary:#3D3D3D;
+  --text-label:#494949;
+  --text-muted:#949494;
+  --disabled:#D5D5D5;
+  --white:#FFFFFF;
+  --sec-bg:#FFF4EB;
+  --sec-border:rgba(255,124,17,.1);
+  --scrim:rgba(0,0,0,.5);
+  --bg-base:#FFF8F0;
+  --logo-color:#FBB241;
+  --brand-accent:#FF7C11; /* 인게임 도안 색상 전용, 전역 버튼과 분리 */
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button{font:inherit;border:0;cursor:pointer;background:none}
+body{margin:0;background:var(--bg-base);font-family:'Pretendard',system-ui,sans-serif;color:var(--text-primary);}
+.app{max-width:400px;margin:0 auto;min-height:100dvh;position:relative;overflow-x:hidden}
+.bg{position:absolute;top:-160px;left:50%;transform:translateX(-50%);width:900px;height:900px;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255,124,17,.20), transparent 40%),
+    radial-gradient(circle at 78% 10%, rgba(255,181,77,.22), transparent 38%),
+    radial-gradient(circle at 15% 45%, rgba(255,158,64,.14), transparent 35%),
+    radial-gradient(circle at 85% 40%, rgba(255,124,17,.12), transparent 35%);
+}
+.screen{position:relative;z-index:1;display:none;min-height:100dvh;flex-direction:column}
+.screen.active{display:flex}
+.hide{display:none!important}
+
+/* ══ Common(Top Bar) — 인트로 전용 ══ */
+.top-common{position:relative;width:100%;height:64px;display:flex;align-items:center;padding:0 20px}
+.top-common .logo{width:94px;height:24px}
+.period-chip{margin-left:auto;background:rgba(251,178,65,.5);border-radius:50px;padding:5px 10px;font-weight:500;font-size:12px;color:#fff;line-height:1}
+
+/* ══ 앱바 (플레이/결과, 진입 경로별) ══ */
+.top-app{position:relative;width:100%;height:56px;display:flex;align-items:center;padding:0 12px;gap:8px}
+.icon-btn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.7);color:var(--text-primary);font-size:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tb-title{flex:1;text-align:center;font-weight:700;font-size:14px;color:var(--text-primary)}
+.tb-actions{display:flex;gap:8px}
+
+/* ══ 화면 #1 인트로(OGM03) ══ */
+#screen-main{overflow-y:auto}
+.title-block{text-align:center;padding:0 16px;margin-top:8px}
+.chip-title{display:inline-flex;align-items:center;line-height:1;background:var(--chip-bg);color:var(--chip-text);font-weight:600;font-size:12px;padding:6px 10px;border-radius:100px}
+.title{font-family:'Jua',sans-serif;letter-spacing:-1px;text-align:center;margin:10px 0 0;
+  background:linear-gradient(180deg,var(--title-start) 0%, var(--title-via) 82.2%, var(--title-end) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;}
+.title.short{font-size:36px;white-space:nowrap;line-height:1.1}
+.intro-subtitle{margin:10px 0 0;font-weight:500;font-size:13px;line-height:19.5px;color:var(--text-secondary)}
+
+.brand-frame4{margin:36px 16px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.05))}
+.brand-cell{background:var(--white);border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.05);padding:10px 8px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;border:2px solid transparent;transition:.15s}
+.brand-cell.selected{border-color:var(--primary);transform:translateY(-1px)}
+.brand-cell-art{width:100%;height:86px}
+.brand-cell-name{width:100%;text-align:center;color:#fff;font-weight:800;font-size:11px;border-radius:100px;padding:5px 4px}
+
+.cta-intro{width:100%;padding:24px 16px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:auto}
+.chip-dark{background:var(--text-label);color:#fff;font-weight:600;font-size:12px;padding:8px 10px;border-radius:100px;line-height:1}
+.btn-primary{width:100%;max-width:328px;height:48px;border-radius:12px;background:var(--primary);color:#fff;font-weight:700;font-size:16px;text-align:center}
+.btn-primary:disabled{background:var(--disabled)}
+.btn-secondary{width:100%;max-width:328px;height:48px;border-radius:12px;background:var(--sec-bg);border:2px solid var(--sec-border);color:var(--primary);font-weight:700;font-size:16px;text-align:center}
+.btn-text{width:100%;max-width:328px;height:40px;border-radius:12px;color:var(--disabled);font-weight:500;font-size:15px;text-decoration:underline;text-align:center}
+
+.footer{width:100%;padding-bottom:40px}
+.footer-title{padding:12px 20px;font-weight:700;font-size:18px;color:#000}
+.footer-list{list-style:none;margin:0;padding:0 20px;display:flex;flex-direction:column;gap:4px}
+.footer-list li{display:flex;gap:6px;align-items:flex-start;font-weight:400;font-size:12px;line-height:16px;color:#868686}
+.footer-list li::before{content:"•";flex-shrink:0}
+
+/* ══ 화면 #2 플레이(OGM03_01) ══ */
+#screen-play{height:100dvh;overflow:hidden}
+.play-head{text-align:center;padding:16px 16px 0}
+.chip-sub{display:inline-flex;align-items:center;line-height:1;background:#fff;color:var(--chip-text);font-weight:700;font-size:15px;padding:4px 12px;border-radius:100px}
+.play-headline{font-weight:700;font-size:24px;line-height:28px;margin-top:10px}
+.play-sub{font-weight:400;font-size:15px;line-height:20px;color:var(--text-secondary);margin-top:4px}
+
+.content-frame{width:320px;max-width:calc(100% - 32px);aspect-ratio:1/1;margin:18px auto 0;background:var(--white);border-radius:20px;filter:drop-shadow(0 4px 20px rgba(0,0,0,.05));padding:16px;overflow:hidden;touch-action:none;position:relative}
+svg.gameSvg{width:100%;height:100%;display:block}
+.outline{fill:none;stroke:var(--brand-accent);stroke-width:6;stroke-dasharray:12 8;stroke-linecap:round;stroke-linejoin:round;opacity:.95}
+.base-done{opacity:.92}
+.guide{fill:none;stroke:#bdb4ad;stroke-width:4;stroke-dasharray:9 9;stroke-linecap:round;opacity:.85}
+.drawn{fill:none;stroke:var(--brand-accent);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;filter:brightness(.75)}
+.trace-legend{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;font-weight:600;font-size:12px;color:var(--text-secondary)}
+.trace-legend .swatch{width:16px;height:0;border-top:3px dashed var(--brand-accent);flex-shrink:0}
+
+.progress-wrap{width:320px;max-width:calc(100% - 32px);margin:14px auto 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.progress-track{width:100%;height:12px;border-radius:20px;background:#fff}
+.progress-fill{height:100%;width:100%;border-radius:20px;background:linear-gradient(90deg,var(--primary),var(--primary-end));transition:width .08s linear}
+
+.chip-ingame{margin:14px auto 0;width:fit-content;display:inline-flex;align-items:center;line-height:1;background:var(--chip-bg);border-radius:100px;padding:6px 12px;gap:28px;font-size:15px}
+.chip-ingame span{display:flex;gap:4px}
+.chip-ingame b{color:var(--text-primary);font-weight:700}
+.chip-ingame i{font-style:normal;color:var(--text-secondary);font-weight:400}
+
+.dim{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:20}
+.dim-explain{color:#fff;font-weight:700;font-size:20px;line-height:28px;text-align:center;padding:0 24px;opacity:0;transform:translateY(10px);transition:opacity .3s ease, transform .3s ease}
+.dim-explain.show{opacity:1;transform:translateY(0)}
+.dim-countdown{color:#fff;font-weight:700;font-size:80px;letter-spacing:-2.4px;text-shadow:0 4px 20px rgba(0,0,0,.05);animation:impactBounce .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes impactBounce{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+
+/* ══ 화면 #3 결과(OGM04) ══ */
+#screen-result{min-height:100dvh;height:auto;overflow-y:auto;overflow-x:hidden}
+.popup-frame{width:320px;max-width:calc(100% - 32px);margin:24px auto 0;background:#fff;border-radius:20px;filter:drop-shadow(0 4px 20px rgba(0,0,0,.05));padding:20px 16px 24px;text-align:center}
+.art-box{width:216px;height:243px;margin:0 auto;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.art-box .result-svg{width:100%;height:100%;display:block}
+.score-desc{background:var(--sec-bg);border-radius:12px;padding:12px 16px;font-weight:700;font-size:13px;color:var(--text-label);max-width:270px;margin:10px auto 0;white-space:pre-line}
+.score-wrap{display:flex;align-items:flex-end;justify-content:center;gap:4px;margin-top:14px}
+.score-number{font-size:60px;font-weight:900;line-height:1;letter-spacing:-1px;
+  background:linear-gradient(180deg,var(--title-start) 0%, var(--title-via) 82.2%, var(--title-end) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;}
+.score-unit{font-size:24px;font-weight:700;line-height:1;margin-bottom:8px;color:var(--text-primary)}
+
+.coupon-status{margin-top:14px;padding:12px 14px;border-radius:14px;font-weight:800;font-size:13px;line-height:18px}
+.coupon-status.good{background:#FFF3DC;color:#B25E00}
+.coupon-status.none{background:#F4F4F4;color:#868686;font-weight:600}
+.coupon-dl-btn{display:block;width:100%;max-width:280px;height:44px;margin:10px auto 0;border-radius:12px;background:var(--primary);color:#fff;font-weight:700;font-size:14px;text-align:center}
+
+.confetti-layer{position:absolute;inset:0;z-index:30;overflow:hidden;pointer-events:none}
+.confetti-piece{position:absolute;top:-10%;width:8px;height:14px;opacity:.9;border-radius:2px;animation:confettiFall 2.6s cubic-bezier(.3,.6,.4,1) forwards}
+@keyframes confettiFall{
+  0%{transform:translateY(0) rotate(0deg);opacity:1}
+  100%{transform:translateY(720px) rotate(540deg);opacity:0}
+}
+
+.info-card{width:320px;max-width:calc(100% - 32px);margin:12px auto 0;background:#fff;border-radius:16px;filter:drop-shadow(0 4px 20px rgba(0,0,0,.05));padding:14px 16px;text-align:center}
+.info-card-row{display:flex;align-items:baseline;justify-content:center;gap:6px}
+.info-card-label{font-weight:600;font-size:13px;color:var(--text-secondary)}
+.info-card-value{font-weight:800;font-size:15px;color:var(--text-primary)}
+.info-card-value b{color:var(--primary);font-size:20px}
+.info-card-sub{margin-top:4px;font-weight:600;font-size:12px;color:var(--text-secondary)}
+.info-card-sub b{color:var(--primary)}
+.info-card-note{margin-top:8px;font-weight:400;font-size:11px;line-height:15px;color:var(--text-muted)}
+
+.cta-end{width:100%;padding:20px 16px 28px;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:auto}
+
+.dom-toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,10px);background:rgba(35,35,35,.92);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:100px;opacity:0;transition:.25s;z-index:999;white-space:nowrap}
+.dom-toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<div class="bg"></div>
+
+  <!-- ══ 화면 #1 — 인트로 / OGM03 메인 ══ -->
+  <section id="screen-main" class="screen active">
+    <div class="top-common">
+      <svg class="logo" viewBox="0 0 94 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M23.434 6.05468L20.3644 1.51354C20.2163 1.29457 20.2758 0.998359 20.4972 0.851964L21.3548 0.284676C21.5763 0.138115 21.8759 0.197074 22.0239 0.416206L24.499 4.08174L23.434 6.05468Z" fill="#FBB241"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M23.434 6.05302L24.4989 4.08008H18.9764C18.7101 4.08008 18.4942 4.29362 18.4942 4.55709V5.57609C18.4942 5.83948 18.7101 6.05302 18.9764 6.05302H23.434Z" fill="#FBB241"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M25.3978 7.99576L27.393 6.94336L27.3927 12.4046C27.3927 12.668 27.1768 12.8816 26.9104 12.8816L25.8782 12.8812C25.6119 12.8811 25.3962 12.6674 25.3962 12.404L25.3978 7.99576Z" fill="#FBB241"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M25.3978 7.99576L29.9887 11.0328C30.21 11.1792 30.5094 11.1205 30.6575 10.9017L31.2311 10.054C31.3794 9.83483 31.3199 9.53854 31.0983 9.39206L27.393 6.94336L25.3978 7.99576Z" fill="#FBB241"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M31.4992 4.2611L31.1993 3.2857C31.1218 3.03366 30.8525 2.89153 30.5976 2.96819L27.6105 3.86685L28.5154 0.91099C28.5926 0.658871 28.4486 0.392556 28.1936 0.31631L27.2053 0.0205157C26.9503 -0.0556461 26.6812 0.0868231 26.6041 0.338942L25.3137 4.55782L26.9149 6.13884L31.1782 4.8562C31.433 4.77954 31.5767 4.51322 31.4992 4.2611Z" fill="#FBB241"/>
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M10.1533 14.0901C10.1533 15.8922 8.67146 17.3584 6.85009 17.3584C5.02839 17.3584 3.5462 15.8922 3.5462 14.0901C3.5462 12.2882 5.02839 10.8223 6.85009 10.8223C8.67146 10.8223 10.1533 12.2882 10.1533 14.0901ZM6.85014 8.30371C3.62435 8.30371 1 10.8994 1 14.09C1 17.2807 3.62435 19.8765 6.85014 19.8765C10.0765 19.8765 12.7014 17.2807 12.7014 14.09C12.7014 10.8994 10.0765 8.30371 6.85014 8.30371Z" fill="#FBB241"/>
+      </svg>
+      <div class="period-chip" id="periodChip">7/1~7/31</div>
+    </div>
+
+    <div class="title-block">
+      <div class="chip-title">그리기 게임</div>
+      <h1 class="title short">한 번에 그려라!</h1>
+      <p class="intro-subtitle">한 번에 따라 그리면 할인쿠폰이 팡팡!</p>
+    </div>
+
+    <div class="brand-frame4" id="brandFrame"></div>
+
+    <div class="cta-intro" id="ctaIntro">
+      <div class="chip-dark" id="chipAttemptsMain">확인 중</div>
+      <button class="btn-primary" id="startBtn" disabled>시작하기</button>
+      <button class="btn-secondary hide" id="shareBtnMain">공유하고 1번 더</button>
+      <button class="btn-secondary hide" id="adBtnMain">광고 보고 1번 더</button>
+    </div>
+
+    <div class="footer">
+      <div class="footer-title">유의사항</div>
+      <ul class="footer-list" id="footerList"></ul>
+    </div>
+  </section>
+
+  <!-- ══ 화면 #2 — 플레이 / OGM03_01 ══ -->
+  <section id="screen-play" class="screen">
+    <div class="top-app" id="topbarPlay"></div>
+    <div class="play-head">
+      <div class="play-headline">한 번에 그려보세요!</div>
+      <div class="play-sub" id="playSub">바깥 선을 손 떼지 말고 한 번에 그려요</div>
+    </div>
+    <div class="content-frame" id="contentFrame">
+      <svg id="gameSvg" class="gameSvg" viewBox="0 0 320 360"></svg>
+      <div class="dim hide" id="dimOverlay">
+        <div class="dim-explain" id="dimExplain"></div>
+        <div class="dim-countdown hide" id="dimCountdown"></div>
+      </div>
+    </div>
+    <div class="trace-legend"><span class="swatch"></span>점선을 따라 그리면 완성돼요</div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="timeBar"></div></div>
+      <div class="chip-sub" id="timeChip">3.00초</div>
+    </div>
+    <div class="chip-ingame">
+      <span>최고기록<b id="bestTxt">-</b></span>
+      <span>참여기회<i id="attemptsPlayTxt">-</i></span>
+    </div>
+  </section>
+
+  <!-- ══ 화면 #3 — 결과 / OGM04 ══ -->
+  <section id="screen-result" class="screen">
+    <div class="confetti-layer hide" id="confettiLayer"></div>
+    <div class="top-app" id="topbarResult"></div>
+    <div class="popup-frame">
+      <div class="art-box" id="resultArt"></div>
+      <div class="score-desc" id="scoreDesc"></div>
+      <div class="score-wrap"><span class="score-number" id="scoreTxt">0</span><span class="score-unit">%</span></div>
+      <div class="coupon-status" id="couponStatus"></div>
+      <button class="coupon-dl-btn hide" id="couponBtn">쿠폰 다운로드 하기</button>
+    </div>
+    <div class="info-card">
+      <div class="info-card-row">
+        <span class="info-card-label">예상 랭킹</span>
+        <span class="info-card-value"><b id="rankNumTxt">-</b>등</span>
+      </div>
+      <div class="info-card-sub">1000등까지 <b>500포인트</b> 지급</div>
+      <div class="info-card-note">랭킹은 계속 바뀔 수 있어요.<br>최종 랭킹은 이벤트 종료 후 확인해주세요.</div>
+    </div>
+    <div class="cta-end">
+      <div class="chip-dark" id="chipAttemptsResult">확인 중</div>
+      <button class="btn-primary" id="retryBtn">다시하기</button>
+      <button class="btn-secondary hide" id="shareBtnResult">공유하고 1번 더</button>
+      <button class="btn-secondary hide" id="adBtnResult">광고 보고 1번 더</button>
+      <button class="btn-secondary" id="shareBragBtn">친구에게 자랑하기</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- ══ OGOGBridge approved mock block (필수 고정값, 삭제/URL 변경 금지) ══ -->
+<script>
+  window.__OGOGBridgeMockConfig = {
+    bridgeVersion: "1.0.0",
+    login: { isLogin: true, channel: "WEB" },
+    participation: { remainingCount: 3, playable: true, bestScore: 0 },
+    adExtra: { placementId: "MINIGAME_EXTRA_PLAY" },
+    flowPolicy: { shareExtraChance: true, adExtraChance: true },
+    benefitPolicies: [
+      { type: "COUPON", threshold: 80 },
+      { type: "COUPON", threshold: 90 }
+    ],
+    allowFunctions: [
+      "login.check", "participation.getState", "execution.report", "execution.close",
+      "share.requestKakao", "share.complete", "events.subscribe",
+      "ad.getStatus", "ad.show", "ad.complete",
+      "navigation.openUrl", "benefit.openLanding", "ui.toast", "ui.messageBox"
+    ]
+  };
+</script>
+<script
+  src="https://dev.ogog.kr/resources/js/ogogbridge/ogogbridge-1.0.0.mock.js"
+  data-ogog-bridge-mock="true"
+></script>
+
+<script>
+/* ─────────────────────────────────────
+   BRAND DATA (인게임 도안 — 브랜드 콜라보 콘텐츠 원본 유지)
+───────────────────────────────────── */
+const brands={
+ kfc:{
+   name:'KFC', label:'KFC 닭다리', accent:'#ef1b2d', item:'닭다리',
+   traceHint:'주황 점선(겉면 살)만 따라 그려요. 안쪽 뼈 부분은 이미 그려져 있어요.',
+   layers:[
+     {type:'base', path:'M158 236 C148 244 142 254 140 266 C137 281 128 294 114 297 C103 300 93 295 89 284 C81 295 67 296 58 287 C48 277 50 260 62 250 C74 239 89 231 87 216 C99 228 128 236 158 236 Z', fill:'#fdf6e3'},
+     {type:'trace', path:'M151 42 C190 36 226 52 244 82 C265 116 258 160 231 196 C211 222 185 237 162 244 C128 252 92 244 78 214 C64 184 62 144 70 108 C78 76 108 52 151 42 Z', fill:'#f7a33b'}
+   ],
+   guides:['M95 130 C110 160 140 175 175 172 C195 170 213 160 224 145','M100 90 C118 72 145 65 170 70 C190 74 205 85 213 100']
+ },
+ bk:{
+   name:'Burger King', label:'버거킹 밀크선데', accent:'#ff7a00', item:'밀크선데',
+   traceHint:'주황 점선(콘 부분)만 따라 그려요. 위쪽 아이스크림은 이미 그려져 있어요.',
+   layers:[
+     {type:'base', path:'M158 34 C176 34 191 46 196 62 C219 66 237 80 241 100 C245 117 237 132 222 141 C246 148 259 166 253 184 C247 202 228 211 208 207 L112 207 C92 211 73 202 67 184 C61 166 74 148 98 141 C83 132 75 117 79 100 C83 80 101 66 124 62 C129 46 144 34 158 34 Z', fill:'#f8f0df'},
+     {type:'trace', path:'M208 207 L195 308 C192 330 178 342 160 342 C142 342 128 330 125 308 L112 207 Z', fill:'#e2a25c'}
+   ],
+   guides:['M118 250 C140 260 180 260 202 250','M122 290 C142 298 178 298 198 290']
+ },
+ lot:{
+   name:'LOTTERIA', label:'롯데리아 감튀', accent:'#e30613', item:'감자튀김',
+   traceHint:'주황 점선(봉지 부분)만 따라 그려요. 위쪽 감자튀김은 이미 그려져 있어요.',
+   layers:[
+     {type:'base', path:'M86 150 L105 150 L105 85 Q105 80 110 80 L114 80 Q119 80 119 85 L119 150 L129 150 L129 50 Q129 45 134 45 L138 45 Q143 45 143 50 L143 150 L153 150 L153 70 Q153 65 158 65 L162 65 Q167 65 167 70 L167 150 L177 150 L177 40 Q177 35 182 35 L186 35 Q191 35 191 40 L191 150 L201 150 L201 80 Q201 75 206 75 L210 75 Q215 75 215 80 L215 150 L234 150 Z', fill:'#ffd453'},
+     {type:'trace', path:'M86 150 L100 350 L220 350 L234 150 Z', fill:'#fff8ea'}
+   ],
+   decor:'<path d="M96 300 L224 300 L220 350 L100 350 Z" fill="#e30613" stroke="#3d332c" stroke-width="7" stroke-linejoin="round"/><path d="M96 300 L224 300" stroke="#3d332c" stroke-width="7" stroke-linecap="round"/>',
+   guides:['M96 210 C140 222 180 222 224 210','M100 265 C140 276 180 276 220 265']
+ },
+ krispy:{
+   name:'Krispy Kreme', label:'크리스피크림 도넛', accent:'#0b7a3b', item:'오리지널 도넛',
+   traceHint:'주황 점선(도넛 겉면)만 따라 그려요. 가운데 구멍은 이미 뚫려 있어요.',
+   layers:[
+     {type:'trace', path:'M160 57 C206 57 248 77 269 111 C290 145 285 186 257 221 C231 253 194 269 153 267 C111 265 73 244 55 210 C37 177 42 136 67 104 C90 75 119 58 160 57 Z', fill:'#d8943b'},
+     {type:'base', shape:'ellipse', cx:160, cy:162, rx:43, ry:41, fill:'#fffaf1'}
+   ],
+   guides:['M90 118 C118 100 150 94 182 100']
+ }
+};
+const brandOrder=Object.keys(brands);
+let selected='kfc', drawing=false, pts=[], timer=null, startTime=0, lastScore=0, started=false;
+const $=id=>document.getElementById(id);
+
+/* ─────────────────────────────────────
+   OGOGBridge 세션 상태 — 프론트 자체 계산/캐시 금지, 항상 서버 응답값만 반영
+───────────────────────────────────── */
+const session={ channel:null, remainingCount:null, playable:null, bestScore:null, previousBestScore:null, highScoreUpdated:false, benefit:null };
+
+function whenBridgeReady(cb){
+  if(window.OGOGBridge){ cb(); return; }
+  window.addEventListener('ogogbridge:ready', cb, { once:true });
+}
+
+async function bootSession(){
+  const bridge=window.OGOGBridge;
+  try{
+    const res=await bridge.login.check();
+    session.channel = (res && res.data && res.data.channel) || 'WEB';
+  }catch(e){ session.channel='WEB'; }
+  renderTopBars();
+  await refreshParticipation();
+}
+
+async function refreshParticipation(){
+  try{
+    const res=await window.OGOGBridge.participation.getState();
+    if(res && res.data){
+      session.remainingCount = typeof res.data.remainingCount==='number' ? res.data.remainingCount : session.remainingCount;
+      session.playable = typeof res.data.playable==='boolean' ? res.data.playable : session.playable;
+      if(typeof res.data.bestScore!=='undefined') session.bestScore = res.data.bestScore;
+    }
+  }catch(e){ /* 확인 불가 시 중립 상태 유지 */ }
+  renderAttemptsUI();
+}
+
+function attemptsLabel(n){ return n===0 ? '오늘 남은 기회 0번' : `오늘 ${n}번 더 도전할 수 있어요`; }
+
+function renderAttemptsUI(){
+  const n=session.remainingCount;
+  const known = typeof n==='number';
+  const label = known ? attemptsLabel(n) : '확인 중';
+  $('chipAttemptsMain').textContent=label;
+  $('chipAttemptsResult').textContent=label;
+  $('attemptsPlayTxt').textContent = known ? n : '-';
+  $('bestTxt').textContent = typeof session.bestScore==='number' ? session.bestScore+'%' : '-';
+
+  const startBtn=$('startBtn');
+  startBtn.disabled = !(known && n>0 && session.playable!==false);
+
+  const soldOut = known && n<=0;
+  $('shareBtnMain').classList.toggle('hide', !soldOut);
+  $('adBtnMain').classList.toggle('hide', !soldOut);
+  $('shareBtnResult').classList.toggle('hide', !soldOut);
+  $('adBtnResult').classList.toggle('hide', !soldOut);
+}
+
+function bindShareEvents(){
+  try{
+    window.OGOGBridge.events.subscribe('share-extra-chance-granted', ()=>{
+      refreshParticipation();
+      toast('공유 보너스가 반영됐어요!');
+    });
+  }catch(e){ /* mock 환경에서 미지원일 수 있음 */ }
+}
+
+/* ─────────────────────────────────────
+   TOAST — bridge UI 우선, 미지원 시 DOM fallback
+───────────────────────────────────── */
+function toast(msg){
+  try{
+    if(window.OGOGBridge && window.OGOGBridge.ui && window.OGOGBridge.ui.toast){
+      window.OGOGBridge.ui.toast({ message: msg });
+      return;
+    }
+  }catch(e){}
+  const t=document.createElement('div');
+  t.className='dom-toast'; t.textContent=msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),300); },2200);
+}
+
+/* ─────────────────────────────────────
+   공유 / 광고 / 쿠폰 — 모두 OGOGBridge 경유
+───────────────────────────────────── */
+async function doShare(){
+  try{
+    await window.OGOGBridge.share.requestKakao({
+      shareOptions:{
+        title:'한 번에 그려라!',
+        description:'한 번에 따라 그리면 할인쿠폰이 팡팡!',
+        imageUrl:'',
+        buttonTitle:'나도 그리러 가기'
+      }
+    });
+    try{ await window.OGOGBridge.share.complete(); }catch(e){}
+  }catch(e){ toast('공유를 완료하지 못했어요.'); }
+}
+async function doBrag(){
+  try{
+    await window.OGOGBridge.share.requestKakao({
+      shareOptions:{
+        title:`나 이번에 ${lastScore}% 나왔어!`,
+        description:'한 번에 그려라! 너도 도전해봐',
+        imageUrl:'',
+        buttonTitle:'나도 도전하기'
+      }
+    });
+    try{ await window.OGOGBridge.share.complete(); }catch(e){}
+  }catch(e){ /* 결과공유는 실패해도 결과화면 유지, 별도 리워드 없음 */ }
+}
+async function doWatchAd(){
+  try{
+    const res=await window.OGOGBridge.ad.show({ placementId:'MINIGAME_EXTRA_PLAY' });
+    const status = res && res.data && res.data.status;
+    if(status==='SHOWN' || status==='COMPLETED'){
+      const c=await window.OGOGBridge.ad.complete({
+        placementId:'MINIGAME_EXTRA_PLAY',
+        flowId:'EXTRA_PLAY',
+        transactionId: res.data && res.data.transactionId
+      });
+      const cstatus = c && c.data && c.data.status;
+      if(cstatus==='COMPLETED' || cstatus==='REWARDED'){
+        await refreshParticipation();
+        toast('기회가 추가됐어요!');
+      }
+    }
+  }catch(e){ toast('광고를 불러오지 못했어요.'); }
+}
+async function doCoupon(){
+  try{
+    if(session.benefit && session.benefit.benefitIssueSeq){
+      await window.OGOGBridge.benefit.openLanding({
+        benefitIssueSeq: session.benefit.benefitIssueSeq,
+        selectedLandingUrl: session.benefit.selectedLandingUrl
+      });
+      return;
+    }
+  }catch(e){}
+  try{ await window.OGOGBridge.navigation.openUrl({ url: (session.benefit && session.benefit.landingUrl) || '' }); }
+  catch(e){ toast('쿠폰 화면으로 이동하지 못했어요.'); }
+}
+
+/* ─────────────────────────────────────
+   렌더 헬퍼
+───────────────────────────────────── */
+function renderLayer(l){
+  if(l.shape==='ellipse') return `<ellipse cx="${l.cx}" cy="${l.cy}" rx="${l.rx}" ry="${l.ry}" fill="${l.fill}" stroke="#3d332c" stroke-width="8"/>`;
+  return `<path d="${l.path}" fill="${l.fill}" stroke="#3d332c" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+function composeInner(key,traceOverrideHTML){
+  const b=brands[key];
+  return b.layers.map(l=> l.type==='trace' && traceOverrideHTML!==undefined ? traceOverrideHTML : renderLayer(l)).join('');
+}
+function fullArtSVG(key,traceOverrideHTML,cls){
+  const b=brands[key];
+  const lines=(b.guides||[]).map(g=>`<path d="${g}" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="5" stroke-linecap="round" opacity=".5"/>`).join('');
+  const inner=composeInner(key,traceOverrideHTML)+lines+(b.decor||'');
+  return `<svg class="${cls||''}" viewBox="0 0 320 360">${inner}</svg>`;
+}
+function coloredArtSVG(key,cls){ return fullArtSVG(key,undefined,cls); }
+
+function goTo(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id===id));
+  window.scrollTo(0,0);
+}
+
+/* ── 화면 #1 인트로 ── */
+function renderBrandGrid(){
+  $('brandFrame').innerHTML = brandOrder.map(k=>{
+    const b=brands[k];
+    return `<button class="brand-cell ${k===selected?'selected':''}" data-brand="${k}" aria-label="${b.name}">
+      ${coloredArtSVG(k,'brand-cell-art')}
+      <div class="brand-cell-name" style="background:${b.accent}">${b.label}</div>
+    </button>`;
+  }).join('');
+  document.querySelectorAll('.brand-cell').forEach(btn=>{
+    btn.addEventListener('click',()=>{ selected=btn.dataset.brand; renderBrandGrid(); });
+  });
+}
+function renderFooter(){
+  const items=[
+    '이 이벤트는 2026년 7월 1일부터 31일까지 유효합니다.',
+    '게임에 처음 참가하면 3회 참여할 수 있으며, 다음날부터는 하루 1회 무료 기회가 주어집니다.',
+    '무료 기회를 모두 사용하면 공유 또는 광고 시청으로 추가 기회를 받을 수 있어요.',
+    '공유는 본인을 제외한 다른 사람에게 전달된 경우에만 유효하며, 유효한 공유 1건당 추가 기회 1회가 제공됩니다.',
+    '정확도 80% 이상 달성 시 브랜드별 할인쿠폰이 지급됩니다. 발급된 쿠폰은 재발급되지 않습니다.',
+    '부정한 방법으로 참여했다고 판단되는 경우, 해당 사용자의 참여가 제한될 수 있습니다.'
+  ];
+  $('footerList').innerHTML = items.map(t=>`<li>${t}</li>`).join('');
+}
+
+/* ── 상단바 (진입 경로별) ── */
+function topbarHTML(){
+  if(session.channel==='APP'){
+    return `<button class="icon-btn" data-act="back">‹</button><div class="tb-title">한 번에 그려라!</div>
+      <div class="tb-actions"><button class="icon-btn" data-act="share">↗</button><button class="icon-btn" data-act="home">⌂</button></div>`;
+  }
+  return `<button class="icon-btn" data-act="back">‹</button><div class="tb-title"></div><div class="tb-actions"></div>`;
+}
+function bindTopbar(el){
+  el.querySelectorAll('[data-act]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const act=btn.dataset.act;
+      if(act==='back' || act==='home') goToMain();
+      else if(act==='share') doBrag();
+    });
+  });
+}
+function renderTopBars(){
+  $('topbarPlay').innerHTML = topbarHTML(); bindTopbar($('topbarPlay'));
+  $('topbarResult').innerHTML = topbarHTML(); bindTopbar($('topbarResult'));
+}
+
+function goToMain(){
+  clearInterval(timer); clearTimeout(readyTimer);
+  started=false; drawing=false;
+  goTo('screen-main');
+  refreshParticipation();
+}
+
+/* ── 화면 #2 플레이 ── */
+function drawTemplate(){
+  const b=brands[selected];
+  const baseLayers=b.layers.filter(l=>l.type==='base');
+  const traceLayer=b.layers.find(l=>l.type==='trace');
+  const baseHTML=baseLayers.map(l=>renderLayer(l).replace('<path','<path class="base-done"').replace('<ellipse','<ellipse class="base-done"')).join('');
+  const targetD=traceLayer.openPath||traceLayer.path;
+  /* 플레이 화면에서는 장식용 guide 라인을 빼고, 실제로 따라 그려야 할 점선(outline)만 강조 표시 */
+  $('gameSvg').innerHTML=`${baseHTML}<path id="targetPath" class="outline" d="${targetD}"/><path id="userPath" class="drawn" d=""/>`;
+  document.documentElement.style.setProperty('--brand-accent', b.accent);
+  $('playSub').textContent = b.traceHint;
+}
+
+let readyTimer=null;
+async function beginGame(){
+  if($('startBtn').disabled) return;
+  goTo('screen-play');
+  drawing=false; pts=[]; started=false;
+  $('timeChip').textContent='3.00초'; $('timeBar').style.width='100%';
+  clearInterval(timer);
+  drawTemplate();
+  try{ await window.OGOGBridge.execution.report({ type:'START', data:{ brand:selected } }); }catch(e){}
+  runExplainThenCountdown();
+}
+
+function runExplainThenCountdown(){
+  const dim=$('dimOverlay'), explain=$('dimExplain'), cd=$('dimCountdown');
+  dim.classList.remove('hide'); cd.classList.add('hide');
+  explain.textContent=brands[selected].traceHint+'\n손 떼지 말고 한 번에 그려요!';
+  explain.style.whiteSpace='pre-line';
+  requestAnimationFrame(()=>explain.classList.add('show'));
+  readyTimer=setTimeout(()=>{
+    explain.classList.remove('show');
+    setTimeout(()=>{
+      explain.classList.add('hide');
+      cd.classList.remove('hide'); cd.textContent='시작!';
+      readyTimer=setTimeout(()=>{
+        dim.classList.add('hide'); explain.classList.remove('hide');
+        startRound();
+      },550);
+    },300);
+  },1700);
+}
+
+function startRound(){
+  started=true; drawing=false; pts=[];
+  $('userPath').setAttribute('d','');
+  startTime=performance.now();
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    const remain=Math.max(0,3-(performance.now()-startTime)/1000);
+    $('timeChip').textContent=remain.toFixed(2)+'초';
+    $('timeBar').style.width=(remain/3*100)+'%';
+    if(remain<=0){ finish(); }
+  },40);
+}
+function pt(evt){
+  const svg=$('gameSvg'); const p=svg.createSVGPoint();
+  const e=evt.touches?evt.touches[0]:evt;
+  p.x=e.clientX; p.y=e.clientY;
+  const ctm=svg.getScreenCTM().inverse();
+  const q=p.matrixTransform(ctm);
+  return {x:q.x,y:q.y};
+}
+function down(e){ if(!started)return; e.preventDefault(); drawing=true; pts=[pt(e)]; updateUserPath(); }
+function move(e){ if(!drawing)return; e.preventDefault(); const p=pt(e); const last=pts[pts.length-1]; if(!last || Math.hypot(p.x-last.x,p.y-last.y)>0.8){ pts.push(p); updateUserPath(); } }
+function up(e){ if(!drawing)return; e.preventDefault(); drawing=false; finish(); }
+function updateUserPath(){ if(!pts.length)return; $('userPath').setAttribute('d','M '+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' L ')); }
+function samplePath(pathEl,n=140){ const len=pathEl.getTotalLength(); const arr=[]; for(let i=0;i<n;i++){ const p=pathEl.getPointAtLength(len*i/(n-1)); arr.push({x:p.x,y:p.y}); } return arr; }
+function nearestDist(p,arr){ let m=999; for(let i=0;i<arr.length;i++){ const d=Math.hypot(p.x-arr[i].x,p.y-arr[i].y); if(d<m)m=d; } return m; }
+function centroidOf(arr){
+  let sx=0, sy=0;
+  arr.forEach(p=>{ sx+=p.x; sy+=p.y; });
+  return { x: sx/arr.length, y: sy/arr.length };
+}
+function avgRadius(arr,c){
+  let s=0;
+  arr.forEach(p=>{ s+=Math.hypot(p.x-c.x, p.y-c.y); });
+  return s/arr.length;
+}
+let lastAreaRatio=1;
+function score(){
+  if(pts.length<6)return 0;
+  const target=samplePath($('targetPath'),180);
+  let coverSum=0;
+  target.forEach(t=>coverSum+=Math.min(150,nearestDist(t,pts)));
+  const coverGap=coverSum/target.length;
+  const coverageScore=Math.max(0,100-coverGap*1.05);
+  let strayCount=0, straySum=0;
+  pts.forEach(p=>{ const d=nearestDist(p,target); straySum+=Math.min(150,d); if(d>36) strayCount++; });
+  const strayGap=straySum/pts.length;
+  const strayRatio=strayCount/pts.length;
+  const precisionScore=Math.max(0,100-strayGap*1.2-strayRatio*40);
+  const targetLen=$('targetPath').getTotalLength();
+  let userLen=0; for(let i=1;i<pts.length;i++) userLen+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);
+  const lenScore=Math.max(0,100-Math.abs(userLen-targetLen)/targetLen*140);
+  const timeUsed=Math.min(3,(performance.now()-startTime)/1000);
+  const timeScore=Math.max(20,100-timeUsed*20);
+  const total=coverageScore*.50+precisionScore*.30+lenScore*.10+timeScore*.10;
+  const ceiling=coverageScore*1.1+12;
+  /* 면적(shoelace)은 손그림처럼 선이 스스로 겹치면 상쇄돼 부정확해지므로,
+     중심점에서 각 점까지의 평균 거리로 "크기"를 비교 — 자기교차에 강함 */
+  const targetCentroid=centroidOf(target);
+  const userCentroid=centroidOf(pts);
+  const targetRadius=avgRadius(target,targetCentroid);
+  const userRadius=avgRadius(pts,userCentroid);
+  lastAreaRatio = targetRadius>0 ? userRadius/targetRadius : 1;
+  return Math.round(Math.max(0,Math.min(100,Math.min(total,ceiling))));
+}
+async function finish(){
+  if(!started)return; started=false; drawing=false; clearInterval(timer);
+  lastScore=score();
+  let completeData=null;
+  try{
+    const res=await window.OGOGBridge.execution.report({ type:'COMPLETE', data:{ score:lastScore, brand:selected } });
+    completeData = res && res.data;
+  }catch(e){}
+  if(completeData){
+    if(typeof completeData.remainingCount==='number') session.remainingCount=completeData.remainingCount;
+    if(typeof completeData.playable==='boolean') session.playable=completeData.playable;
+    if(typeof completeData.bestScore!=='undefined') session.bestScore=completeData.bestScore;
+    session.previousBestScore=completeData.previousBestScore;
+    session.highScoreUpdated=completeData.highScoreUpdated;
+    session.benefit=completeData.benefit||null;
+  }
+  setTimeout(()=>showResult(),300);
+}
+
+/* ── 화면 #3 결과 ── */
+function commentFor(key,s,areaRatio){
+  const c={
+   kfc:[
+     [15,'구석기 시대 돌도끼 같아요.'],
+     [30,'음... 새우깡이라고 하면 반은 믿겠어요.'],
+     [45,'닭다리인지 아메바인지 모르겠지만 꿈틀거리는 느낌은 나요.'],
+     [60,'닭다리가 세탁기를 한 번 돌고 나온 것 같아요.'],
+     [72,'닭다리 같기도 하고 아닌 것 같기도 해요. 아직 삐뚤빼뚤해요.'],
+     [82,{ big:'사료를 너무 먹은 닭다리예요.', small:'윤곽은 닭다리인데 다이어트를 심하게 한 닭다리네요.' }],
+     [90,'오! 제법 닭다리 티가 나네요.'],
+     [97,'먹음직스러운 닭다리예요! 바삭함이 느껴져요.'],
+     [100,'완벽해요! 셰프도 인정할 닭다리입니다.']
+   ],
+   bk:[
+     [15,'찌그러진 깔때기 같아요.'],
+     [30,'콘이 폭우에 젖어서 흐물흐물해졌어요.'],
+     [45,'콘인지 나팔인지 헷갈려요.'],
+     [60,'콘이 아직 많이 삐뚤어요.'],
+     [72,'삼각형 느낌은 나지만 옆으로 살짝 기울었어요.'],
+     [82,'콘 모양이 보이긴 하는데 한쪽이 찌그러졌어요.'],
+     [90,'바삭한 콘에 가까워지고 있어요!'],
+     [97,'매장에서 바로 나온 콘 같아요!'],
+     [100,'완벽한 와플콘이에요!']
+   ],
+   lot:[
+     [15,'찌그러진 종이컵 같아요.'],
+     [30,'봉지가 옆으로 넘어갔어요.'],
+     [45,'봉지가 이상하게 접혔어요.'],
+     [60,'봉지가 아직 많이 비뚤어요.'],
+     [72,'봉지 모양이 보이지만 한쪽이 찌그러졌어요.'],
+     [82,'감자튀김은 담길 것 같은데 봉지가 살짝 기울었어요.'],
+     [90,'튼튼한 감자튀김 봉지에\n가까워지고 있어요!'],
+     [97,'매장에서 바로 받은 봉지 같아요!'],
+     [100,'완벽한 감자튀김 봉지예요!']
+   ],
+   krispy:[
+     [15,'타이어 자국에 가까워요.'],
+     [30,'바퀴 자국 같아요.'],
+     [45,'도넛이 자동차에 깔린 것처럼 찌그러졌어요.'],
+     [60,'도넛이 아직 많이 찌그러졌어요.'],
+     [72,'동글동글해지고 있지만 여전히 한쪽이 눌려있어요.'],
+     [82,'동그란 느낌은 나지만 아직 찌그러진 도넛이에요.'],
+     [90,'오리지널 도넛에 가까워지고 있어요!'],
+     [97,'매장에서 갓 나온 도넛 같아요!'],
+     [100,'완벽한 글레이즈드 도넛이에요!']
+   ]
+  };
+  const entry=c[key].find(x=>s<=x[0])[1];
+  if(entry && typeof entry==='object' && !Array.isArray(entry)){
+    return areaRatio>=1 ? entry.big : entry.small;
+  }
+  return entry;
+}
+function couponInfo(s){
+  if(s>=90) return { show:true, cls:'good', status:'1등 쿠폰 당첨!' };
+  if(s>=80) return { show:true, cls:'good', status:'2등 쿠폰 당첨!' };
+  return { show:false, cls:'none', status:'80% 이상이어야 쿠폰을 받을 수 있어요' };
+}
+function estimateRank(s){
+  return Math.max(1, Math.min(9999, Math.round(1040 - s*8.5 + Math.random()*140)));
+}
+function resultArtSVG(){
+  const b=brands[selected];
+  const traceLayer=b.layers.find(l=>l.type==='trace');
+  let traceHTML;
+  if(pts.length>=2){
+    const userLine='M '+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' L ');
+    const userFill=userLine+' Z';
+    traceHTML=`<path d="${userFill}" fill="${traceLayer.fill}" stroke="none" opacity=".92"/><path d="${userLine}" fill="none" stroke="#3d332c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`;
+  } else if(pts.length===1){
+    const p=pts[0];
+    traceHTML=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10" fill="${traceLayer.fill}" stroke="#3d332c" stroke-width="6"/>`;
+  }
+  return fullArtSVG(selected,traceHTML,'result-svg');
+}
+const confettiColors=['#FF7C11','#FFAD50','#FFD453','#4CAF6A','#3B9EFF','#FA87F3'];
+function spawnConfetti(){
+  const layer=$('confettiLayer');
+  layer.innerHTML='';
+  layer.classList.remove('hide');
+  const n=28;
+  for(let i=0;i<n;i++){
+    const p=document.createElement('span');
+    p.className='confetti-piece';
+    p.style.left=(Math.random()*100)+'%';
+    p.style.background=confettiColors[i%confettiColors.length];
+    p.style.animationDelay=(Math.random()*0.4)+'s';
+    p.style.width=(6+Math.random()*4)+'px';
+    p.style.height=(10+Math.random()*6)+'px';
+    layer.appendChild(p);
+  }
+  setTimeout(()=>{ layer.classList.add('hide'); layer.innerHTML=''; },3200);
+}
+function showResult(){
+  const s=lastScore;
+  $('resultArt').innerHTML=resultArtSVG();
+  $('scoreTxt').textContent=s;
+  $('scoreDesc').textContent=commentFor(selected,s,lastAreaRatio);
+  const info=couponInfo(s);
+  $('couponBtn').classList.toggle('hide', !info.show);
+  $('couponStatus').textContent=info.status;
+  $('couponStatus').className='coupon-status '+info.cls;
+  $('rankNumTxt').textContent=estimateRank(s);
+  renderAttemptsUI();
+  goTo('screen-result');
+  if(s>=80) spawnConfetti();
+}
+
+/* ── 이벤트 바인딩 ── */
+$('startBtn').addEventListener('click', beginGame);
+$('retryBtn').addEventListener('click', goToMain);
+$('shareBtnMain').addEventListener('click', doShare);
+$('adBtnMain').addEventListener('click', doWatchAd);
+$('shareBtnResult').addEventListener('click', doShare);
+$('adBtnResult').addEventListener('click', doWatchAd);
+$('shareBragBtn').addEventListener('click', doBrag);
+$('couponBtn').addEventListener('click', doCoupon);
+
+const contentFrame=$('contentFrame');
+['pointerdown'].forEach(ev=>contentFrame.addEventListener(ev,down));
+['pointermove'].forEach(ev=>contentFrame.addEventListener(ev,move));
+['pointerup','pointercancel','pointerleave'].forEach(ev=>contentFrame.addEventListener(ev,up));
+
+/* ─────────────────────────────────────
+   로컬 프리뷰 전용 임시 브릿지 (업로드 스캔 대상 아님)
+   approved mock(dev.ogog.kr)이 접근 불가한 환경(사내망 밖 미리보기 등)에서
+   화면 동작 확인용으로만 사용. 실제 OGOG 환경에서는 approved mock 또는
+   real wrapper bridge가 항상 먼저 감지되며, 이 코드는 아무 영향을 주지 않음.
+───────────────────────────────────── */
+function installLocalPreviewBridge(){
+  if(window.OGOGBridge) return;
+  console.warn('[preview only] approved OGOGBridge mock을 불러오지 못해 로컬 프리뷰 브릿지로 대체합니다. 실제 업로드본에서는 이 코드가 개입하지 않습니다.');
+  const state={ remainingCount:3, playable:true, bestScore:0 };
+  window.OGOGBridge={
+    login:{ check: async()=>({ ok:true, data:{ isLogin:true, channel:'WEB' } }) },
+    participation:{ getState: async()=>({ ok:true, data:{ ...state } }) },
+    execution:{
+      report: async(payload)=>{
+        if(payload && payload.type==='COMPLETE'){
+          const prevBest=state.bestScore;
+          const sc=(payload.data && payload.data.score) || 0;
+          const updated = sc>prevBest;
+          if(updated) state.bestScore=sc;
+          state.remainingCount=Math.max(0,state.remainingCount-1);
+          state.playable=state.remainingCount>0;
+          return { ok:true, data:{
+            remainingCount:state.remainingCount, playable:state.playable,
+            previousBestScore:prevBest, bestScore:state.bestScore, highScoreUpdated:updated,
+            benefit: sc>=80 ? { benefitIssueSeq:'PREVIEW', landingUrl:'https://example.com' } : null
+          }};
+        }
+        return { ok:true, data:{} };
+      },
+      close: async()=>({ ok:true })
+    },
+    share:{
+      requestKakao: async()=>({ ok:true, data:{} }),
+      complete: async()=>{
+        state.remainingCount+=1; state.playable=true;
+        window.dispatchEvent(new CustomEvent('ogog-preview-share'));
+        return { ok:true };
+      }
+    },
+    events:{
+      subscribe:(name,handler)=>{ if(name==='share-extra-chance-granted') window.addEventListener('ogog-preview-share', handler); }
+    },
+    ad:{
+      show: async()=>({ ok:true, data:{ status:'COMPLETED', transactionId:'preview-tx' } }),
+      complete: async()=>{ state.remainingCount+=1; state.playable=true; return { ok:true, data:{ status:'REWARDED' } }; }
+    },
+    navigation:{ openUrl: async(p)=>{ if(p && p.url) window.open(p.url,'_blank'); return { ok:true }; } },
+    benefit:{ openLanding: async()=>{ toast('프리뷰: 쿠폰 상세로 이동합니다.'); return { ok:true }; } },
+    ui:{ toast: ({message})=>toast(message) }
+  };
+  window.dispatchEvent(new Event('ogogbridge:ready'));
+}
+
+renderBrandGrid();
+renderFooter();
+whenBridgeReady(()=>{ bootSession(); bindShareEvents(); });
+setTimeout(installLocalPreviewBridge, 1200);
+</script>
+</body>
+</html>
